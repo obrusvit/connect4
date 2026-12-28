@@ -3,49 +3,50 @@
 <head>
 <meta charset="utf-8">
 <title>Connect four in 3D</title>
-<meta name="claude:search" content="A playable 3D Connect Four game on a 4x4x4 board with gravity, also known as Score Four or Sogo. Drop yellow and red balls onto sixteen pegs in a rotatable 3D view and line up four in any direction. Play the computer at three levels or a friend on the same screen, with hints, undo and a level-by-level map on a bright blue ground.">
+<meta name="claude:search" content="A playable 3D Connect Four game on a 4x4x4 board with gravity, also known as Score Four or Sogo. Place yellow and red ring counters on clear stems over a round blue base in a rotatable 3D view and line up four in any direction. Play the computer at three levels or a friend on the same screen, with hints, undo and a level-by-level map, styled like a 1990s boxed board game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Fredoka:wght@400;500;600&family=Righteous&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#1747b0;--deep:#103688;--line:#5f8be8;--ink:#fff;--soft:#d5e2ff;--yellow:#ffd21f;--red:#ee3524;--dark:#0b1f52}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f2f7a;--deep:#0a2259;--line:#4a71c9}}
-:root[data-theme=dark]{--bg:#0f2f7a;--deep:#0a2259;--line:#4a71c9}
+:root{color-scheme:light;--felt:#8b7453;--sheet:#fff0d2;--ink:#5a0f12;--soft:#7c3a24;--line:#c4101c;--red:#c4101c;--yellow:#ffcf0a;--blue:#23557f;--deep:#163a5a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,"Trebuchet MS",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 320px}
-#stage{position:relative;overflow:hidden;min-height:0}
+body{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.5 Fredoka,"Trebuchet MS",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+#stage{background:radial-gradient(ellipse at 50% 45%,#ffe9bd55,#0000 65%),linear-gradient(#0000 60%,#2a1c0a55),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .14 0 0 0 0 .06 .9 0 0 0 -.25'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),var(--felt);position:relative;overflow:hidden;min-height:0}
 canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
 canvas.aim{cursor:pointer}
 #views{position:absolute;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
-aside{background:var(--deep);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
-h1{font-size:32px;line-height:1.05;font-weight:600;margin:0}
+aside{background:linear-gradient(100deg,#ffb84d,#ffe0a3 45%,var(--sheet) 46%);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+h1{margin:-20px -20px 0;padding:14px 16px 10px;background:linear-gradient(100deg,#7d0a14,#c4101c 38%,#ee6a12 60%,#ffc21a)}
+h1 svg{display:block;width:100%;max-width:290px;height:auto;overflow:visible}
+h1 text{paint-order:stroke;stroke-linejoin:round}
 #status{display:flex;gap:12px;align-items:center;min-height:56px;font-size:19px;font-weight:500;line-height:1.25}
-#ball{flex:none;width:36px;height:36px;border-radius:50%;background:var(--yellow);box-shadow:inset -5px -6px 0 #0003}
-#ball.p1{background:var(--red)}#ball.none{background:var(--soft)}
-button,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:6px 14px;cursor:pointer}
-button:hover:not(:disabled){background:#2a62d8}
+#ball{flex:none;width:36px;height:36px;border-radius:50%;border:8px solid var(--yellow);background:#fff9;box-shadow:0 1px 4px #0006}
+#ball.p1{border-color:var(--red)}#ball.none{border-color:var(--soft)}
+button,select{font:inherit;font-size:16px;color:var(--ink);background:#fff8e8;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover:not(:disabled){background:#ffe3a6}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.main{background:var(--yellow);border-color:var(--yellow);color:var(--dark);font-weight:600}
-.main:hover:not(:disabled){background:#ffe06a}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.main:hover:not(:disabled){background:#a50c17}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label{display:grid;gap:4px;font-size:15px;color:var(--soft)}select{width:100%}
-#maps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#maps p{margin:0 0 4px;font-size:14px;color:var(--soft)}
+#maps{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--blue);padding:12px;border-radius:16px;box-shadow:inset 0 0 0 3px #ffffff1f,0 3px 0 var(--deep)}
+#maps p{margin:0 0 4px;font-size:14px;color:#fff}
 .map{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
-.map button{min-height:0;aspect-ratio:1;padding:0;border:0;border-radius:50%;background:#ffffff17}
-.map button.open{background:#ffffff4d}
-.map button.p0{background:var(--yellow);opacity:1}
-.map button.p1{background:radial-gradient(circle,#fff 0 18%,var(--red) 20%);opacity:1}
+.map button{min-height:0;aspect-ratio:1;padding:0;border:2px solid #ffffff2b;border-radius:50%;background:#0000}
+.map button.open{border-color:#ffffffa6}
+.map button.open:hover{background:#ffffff40}
+.map button.p0{border:7px solid var(--yellow);background:#ffffff59}
+.map button.p1{border:7px solid #e2202c;background:radial-gradient(circle,#fff 0 35%,#ffffff40 40%)}
 .map button.last{box-shadow:0 0 0 2px #fff}
-.map button.hint{box-shadow:0 0 0 3px #7dffcf}
+.map button.hint{box-shadow:0 0 0 3px #5dffc4}
 .map button.win{box-shadow:0 0 0 3px #fff}
 .map button:disabled{opacity:1}
 #note{margin:0;font-size:15px;color:var(--soft)}
-dialog{max-width:640px;width:calc(100% - 32px);max-height:88%;border:0;border-radius:18px;padding:28px;background:#fff;color:#14204a;color-scheme:light}
-dialog::backdrop{background:#06143acc}
+dialog{max-width:640px;width:calc(100% - 32px);max-height:88%;border:0;border-radius:18px;padding:28px;background:var(--sheet);color:#3d1210}
+dialog::backdrop{background:#2a1408cc}
 dialog h2{font-size:30px;line-height:1.1;margin:0 0 12px;font-weight:600}dialog h3{font-size:19px;margin:22px 0 4px;font-weight:600}
-dialog p{margin:0 0 10px;font-family:system-ui,sans-serif}dialog a{color:#1747b0}
+dialog p{margin:0 0 10px;font-family:system-ui,sans-serif}dialog a{color:#1b4f7c}
 dialog button{margin-top:10px}
 .bar{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;margin:8px 0;font-size:15px}
 .bar div{display:flex;height:30px;border-radius:8px;overflow:hidden;font-weight:600}
@@ -61,14 +62,18 @@ dialog button{margin-top:10px}
   </div>
 </div>
 <aside>
-  <h1>Connect four in 3D</h1>
+  <h1 aria-label="Connect 4 Advanced"><svg viewBox="0 0 290 92" aria-hidden="true">
+    <g font-family="Righteous,'Arial Rounded MT Bold',sans-serif" font-size="52" stroke-width="9">
+      <text x="10" y="50" fill="#24408e" stroke="#24408e">Connect 4</text><text x="7" y="46" fill="#d5131f" stroke="#ffe14a">Connect 4</text></g>
+    <text x="118" y="82" font-family="Audiowide,'Arial Black',sans-serif" font-size="24" transform="skewX(-12) translate(17 0)" fill="#fff" stroke="#24408e" stroke-width="7">ADVANCED</text>
+  </svg></h1>
   <div id="status" role="status" aria-live="polite"><span id="ball"></span><span id="msg">Loading the board…</span></div>
   <div class="row">
     <button id="undo">Undo</button><button id="hint">Hint</button>
     <button id="new" class="main" style="grid-column:1/-1">New game</button>
   </div>
   <div id="maps" aria-label="Board by level"></div>
-  <p id="note">Drag to rotate, scroll or pinch to zoom, click a peg to drop a ball.</p>
+  <p id="note">Drag to rotate, scroll or pinch to zoom, click a spot to place a counter.</p>
   <div class="row">
     <label for="mode">You play
       <select id="mode"><option value="0">Yellow (first)</option><option value="1">Red (second)</option><option value="2">Both sides</option></select></label>
@@ -82,7 +87,7 @@ dialog button{margin-top:10px}
   <h2 id="th">Can the first player always win?</h2>
   <p><b>Nobody seems to have proved it either way.</b> A perfect strategy must exist, because the game is finite, has no luck and hides nothing. We found no proof of whether perfect play ends in a win for yellow, a win for red or a draw.</p>
   <h3>What is known</h3>
-  <p>Without gravity, when any of the 64 cells may be taken at any time, the first player wins. <a href="https://en.wikipedia.org/wiki/3D_tic-tac-toe">Oren Patashnik published a full strategy in 1980</a>. With gravity, <a href="https://tum-csc.github.io/c43d">a 2020 project at TU Munich</a> called the game still unsolved. Its solver ran for 43 days on one position with 9 balls already placed, without finishing.</p>
+  <p>Without gravity, when any of the 64 cells may be taken at any time, the first player wins. <a href="https://en.wikipedia.org/wiki/3D_tic-tac-toe">Oren Patashnik published a full strategy in 1980</a>. With gravity, <a href="https://tum-csc.github.io/c43d">a 2020 project at TU Munich</a> called the game still unsolved. Its solver ran for 43 days on one position with 9 counters already placed, without finishing.</p>
   <h3>What this computer finds</h3>
   <p id="sim-text">It played itself 600 times, 200 from each kind of opening, at 0.4 seconds a move. Moving first gave no clear advantage, and opening in the centre did worst. This is a clue, not a proof: stronger play could change the picture.</p>
   <div id="sim">
@@ -92,10 +97,10 @@ dialog button{margin-top:10px}
   </div>
   <p>Wins out of 200 games. Two games from corner openings were draws.</p>
   <h3>How to play well</h3>
-  <p><b>The cube’s corners and its core touch the most lines.</b> The core is the middle four pegs on levels 2 and 3, and the corners are the four corner pegs on levels 1 and 4. Each of these 16 cells lies on 7 of the 76 winning lines. Every other cell lies on 4.</p>
+  <p><b>The cube’s corners and its core touch the most lines.</b> The core is the middle four spots on levels 2 and 3, and the corners are the four corner spots on levels 1 and 4. Each of these 16 cells lies on 7 of the 76 winning lines. Every other cell lies on 4.</p>
   <p><b>Make two threats at once.</b> Only one can be blocked.</p>
-  <p><b>Look at the cell above.</b> A ball you drop below the top level opens that cell to your opponent.</p>
-  <p><b>Aim for the right level.</b> If the board fills until one peg is left, turn order decides who must play there. A lone threat on level 3 then favours yellow. One on level 2 or 4 favours red.</p>
+  <p><b>Look at the cell above.</b> A counter you place below the top level opens that cell to your opponent.</p>
+  <p><b>Aim for the right level.</b> If the board fills until one stack is left, turn order decides who must play there. A lone threat on level 3 then favours yellow. One on level 2 or 4 favours red.</p>
   <button id="close" class="main">Back to the game</button>
 </dialog>
 

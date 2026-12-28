@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const engine = createEngine();
-  const NAMES = ['Yellow', 'Red'], COLORS = [0xffc800, 0xe02010];
+  const NAMES = ['Yellow', 'Red'], COLORS = [0xffcf0a, 0xa90d1a];
   const LEVELS = {
     easy: { depth: 1, noise: 14, ms: 1000 },
     medium: { depth: 4, noise: 5, ms: 1500 },
@@ -79,9 +79,9 @@
     if (thinking || over()) return;
     ask('hint', LEVELS.hard, r => {
       hintCol = r.col;
-      note = r.forced > 0 ? 'The marked peg starts a forced win.'
-        : r.forced < 0 ? 'Every move loses against perfect play. The marked peg is as good as any.'
-        : `The marked peg looks best, searching ${r.depth} moves ahead.`;
+      note = r.forced > 0 ? 'The marked spot starts a forced win.'
+        : r.forced < 0 ? 'Every move loses against perfect play. The marked spot is as good as any.'
+        : `The marked spot looks best, searching ${r.depth} moves ahead.`;
       update();
     });
     update();
@@ -120,57 +120,151 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     const controls = new THREE.OrbitControls(camera, canvas);
-    controls.target.set(0, 1.55, 0);
+    controls.target.set(0, 0.95, 0);
     controls.enablePan = false; controls.enableDamping = !calm; controls.dampingFactor = 0.09;
-    controls.minDistance = 5; controls.maxDistance = 22;
+    controls.minDistance = 5; controls.maxDistance = 26;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7fc0, 0.75));
-    const sun = new THREE.DirectionalLight(0xfff4dd, 0.85);
-    sun.position.set(4, 9, 5); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.normalBias = 0.03;
-    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 });
+    // A few soft boxes to reflect, so the plastic looks like plastic.
+    const studio = new THREE.Scene();
+    studio.background = rgb(0x7d6a4e);
+    for (const [x, y, z, w, h, power] of [[0, 9, 0, 9, 9, 5], [-9, 4, 3, 5, 6, 3], [8, 5, -5, 5, 5, 2.5], [2, 3, 10, 8, 3, 2]]) {
+      const lamp = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power * 0.95), side: THREE.DoubleSide }));
+      lamp.position.set(x, y, z); lamp.lookAt(0, 0, 0); studio.add(lamp);
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(studio, 0.03).texture;
+    pmrem.dispose();
+
+    const sun = new THREE.DirectionalLight(0xfff1d8, 0.9);
+    sun.position.set(-3, 10, 5); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.normalBias = 0.03;
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 22 });
     scene.add(sun);
-    const fill = new THREE.DirectionalLight(0x9db8ff, 0.3);
-    fill.position.set(-5, -3, -4); scene.add(fill);
 
-    // Level l sits at height l; pegs are one unit apart, so diagonals look like diagonals.
-    const at = cell => new THREE.Vector3((cell & 3) - 1.5, (cell >> 4) + 0.46, ((cell >> 2) & 3) - 1.5);
-
-    // Rounded wooden base.
-    const s = 2.25, r = 0.4, shape = new THREE.Shape();
-    shape.moveTo(-s + r, -s); shape.lineTo(s - r, -s); shape.quadraticCurveTo(s, -s, s, -s + r);
-    shape.lineTo(s, s - r); shape.quadraticCurveTo(s, s, s - r, s); shape.lineTo(-s + r, s);
-    shape.quadraticCurveTo(-s, s, -s, s - r); shape.lineTo(-s, -s + r); shape.quadraticCurveTo(-s, -s, -s + r, -s);
-    const base = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 5, curveSegments: 12 }),
-      new THREE.MeshStandardMaterial({ color: rgb(0xe9c893), roughness: 0.65 }));
-    base.rotation.x = -Math.PI / 2; base.position.y = -0.29;
-    base.receiveShadow = true; scene.add(base);
-
-    const pegMat = new THREE.MeshStandardMaterial({ color: rgb(0xf7f3ea), roughness: 0.4 });
-    const hintMat = new THREE.MeshStandardMaterial({ color: rgb(0x7dffcf), emissive: rgb(0x22aa77), roughness: 0.4 });
-    const pegGeo = new THREE.CylinderGeometry(0.055, 0.055, 4.1, 16), tipGeo = new THREE.SphereGeometry(0.055, 16, 12);
-    const hitGeo = new THREE.CylinderGeometry(0.44, 0.44, 4.3, 12);
-    const pegs = [], hits = [];
-    for (let c = 0; c < 16; c++) {
-      const p = at(c);
-      const peg = new THREE.Mesh(pegGeo, pegMat); peg.position.set(p.x, 2.05, p.z); peg.castShadow = true;
-      const tip = new THREE.Mesh(tipGeo, pegMat); tip.position.y = 2.05; peg.add(tip);
-      scene.add(peg); pegs.push(peg);
-      const hit = new THREE.Mesh(hitGeo); hit.position.set(p.x, 2.1, p.z); hit.visible = false; hit.userData.col = c;
-      hit.updateMatrixWorld(); hits.push(hit);        // not added: only used for picking
+    // Counters are one unit apart; each clear stem plugs into the counter below.
+    const RISE = 0.74, SEAT = 0.54, THICK = 0.42;
+    const at = cell => new THREE.Vector3((cell & 3) - 1.5, SEAT + (cell >> 4) * RISE, ((cell >> 2) & 3) - 1.5);
+    const lathe = (points, segments = 56) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
+    const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+    function merge(list) {                 // join indexed geometries into one
+      const pos = [], nor = [], idx = [];
+      for (const g of list) {
+        const start = pos.length / 3;
+        pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+        idx.push(...Array.from(g.index.array, i => i + start));
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      return g.setIndex(idx);
     }
 
-    const ballGeo = new THREE.SphereGeometry(0.46, 40, 28);
-    const ballMat = p => new THREE.MeshStandardMaterial({ color: rgb(COLORS[p]), roughness: 0.28, metalness: 0.02 });
-    const ghost = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.45, depthWrite: false }));
-    ghost.visible = false; scene.add(ghost);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 10, 48), new THREE.MeshBasicMaterial({ color: rgb(0xffffff) }));
-    ring.rotation.x = Math.PI / 2; ring.visible = false; scene.add(ring);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 16), new THREE.MeshBasicMaterial({ color: rgb(0xffffff), depthTest: false, transparent: true, opacity: 0.9 }));
+    // ----- the round blue base, moulded in one piece -----
+    const blue = new THREE.MeshStandardMaterial({ color: rgb(0x173f63), roughness: 0.4, metalness: 0.3, envMapIntensity: 0.75 });
+    const dark = new THREE.MeshStandardMaterial({ color: rgb(0x0e2a44), roughness: 0.7 });
+    const board = new THREE.Group();
+    scene.add(board);
+    board.add(mesh(lathe([[0, -THICK], [3.2, -THICK], [3.27, -THICK + 0.04], [3.29, -0.3], [3.27, -0.17], [3.2, -0.07], [3.1, -0.015], [3.02, 0], [2.98, 0], [0, 0]], 128), blue));
+    function roundedSquare(Path, s, r) {
+      const p = new Path();
+      p.moveTo(-s + r, -s); p.lineTo(s - r, -s); p.absarc(s - r, -s + r, r, -Math.PI / 2, 0);
+      p.lineTo(s, s - r); p.absarc(s - r, s - r, r, 0, Math.PI / 2);
+      p.lineTo(-s + r, s); p.absarc(-s + r, s - r, r, Math.PI / 2, Math.PI);
+      p.lineTo(-s, -s + r); p.absarc(-s + r, -s + r, r, Math.PI, Math.PI * 1.5);
+      return p;
+    }
+    const outline = roundedSquare(THREE.Shape, 2.2, 0.62);
+    outline.holes.push(roundedSquare(THREE.Path, 2.12, 0.54));
+    const frame3d = mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.02, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 16 }), blue);
+    frame3d.rotation.x = -Math.PI / 2; board.add(frame3d);
+    const cup = lathe([[0.475, -0.01], [0.465, 0.025], [0.445, 0.035], [0.425, 0.025], [0.41, 0.0]]);
+    const collar = lathe([[0.19, -0.01], [0.175, 0.03], [0.14, 0.045], [0.105, 0.04], [0.095, 0]], 32);
+    const hole = new THREE.CircleGeometry(0.096, 24).rotateX(-Math.PI / 2);
+    for (let c = 0; c < 16; c++) {
+      const p = at(c);
+      board.add(mesh(cup, blue, p.x, 0, p.z), mesh(collar, blue, p.x, 0, p.z), mesh(hole, dark, p.x, 0.004, p.z));
+    }
+    board.children.forEach(m => { m.receiveShadow = true; });
+    board.children[0].castShadow = true;
+
+    // Shadow on the table; one-sided, so the board can still be seen from below.
+    const table = mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x1c1206, opacity: 0.42 }), 0, -THICK - 0.005, 0);
+    table.receiveShadow = true; scene.add(table);
+
+    // ----- counters: a coloured rim on a clear spoked hub -----
+    const rimGeo = lathe([[0.335, -0.06], [0.345, -0.075], [0.355, -0.078], [0.42, -0.078], [0.432, -0.073], [0.438, -0.06], [0.438, -0.02], [0.425, -0.012],
+      [0.425, 0.012], [0.438, 0.02], [0.438, 0.06], [0.432, 0.073], [0.42, 0.078], [0.355, 0.078], [0.345, 0.075], [0.335, 0.06], [0.335, -0.06]]);
+    const clearGeo = merge([
+      lathe([[0.066, -0.54], [0.08, -0.535], [0.088, -0.2], [0.1, -0.05], [0.13, -0.025], [0.335, -0.02], [0.335, 0.015], [0.2, 0.02], [0.13, 0.03], [0.1, 0.06], [0.09, 0.27], [0.075, 0.29], [0.055, 0.29], [0.05, 0.05]], 32),
+      ...[0, 1, 2, 3, 4, 5].map(i => new THREE.BoxGeometry(0.22, 0.07, 0.018).translate(0.225, 0, 0).rotateY(i * Math.PI / 3)),
+    ]);
+    const rimMat = (p, extra) => new THREE.MeshStandardMaterial({ color: rgb(COLORS[p]), roughness: 0.25, envMapIntensity: 0.7, ...extra });
+    const see = opacity => ({ transparent: true, opacity, depthWrite: false });
+    const clearMat = opacity => new THREE.MeshStandardMaterial({ color: rgb(0xf4f6f4), roughness: 0.08, side: THREE.DoubleSide, ...see(opacity) });
+    const LOOKS = {
+      solid: { rim: [rimMat(0), rimMat(1)], clear: clearMat(0.34) },
+      ghost: { rim: [rimMat(0, see(0.55)), rimMat(1, see(0.55))], clear: clearMat(0.2) },
+      faded: { rim: [rimMat(0, see(0.22)), rimMat(1, see(0.22))], clear: clearMat(0.08) },
+    };
+    function counter() {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(rimGeo), new THREE.Mesh(clearGeo));
+      g.children[0].receiveShadow = true;
+      return g;
+    }
+    function paint(g, p, look) {
+      g.children[0].material = LOOKS[look].rim[p]; g.children[1].material = LOOKS[look].clear;
+      g.children[0].castShadow = look === 'solid';
+    }
+
+    // ----- unplayed counters lie in a heap on each side and run out as you play -----
+    const heaps = [0, 1].map(p => {
+      let s = 11 + p * 7;
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const rims = new THREE.InstancedMesh(rimGeo, LOOKS.solid.rim[p], 32), hubs = new THREE.InstancedMesh(clearGeo, LOOKS.solid.clear, 32);
+      const spots = [], o = new THREE.Object3D(), side = p ? 1 : -1;
+      const tilt = Math.atan2(0.54, 0.438), rest = 0.438 * Math.sin(tilt) + 0.03;   // lying on rim and stem tip
+      for (let i = 0; i < 32; i++) {
+        const upper = i >= 21;
+        let x, z, tries = 0;
+        do {
+          const a = rnd() * 2 * Math.PI, r = Math.sqrt(rnd()) * (upper ? 0.65 : 1);
+          x = Math.cos(a) * r * 1.35; z = Math.sin(a) * r * 2.15;
+        } while (tries++ < 400 && spots.some(q => q.upper === upper && Math.hypot(q.x - x, q.z - z) < (upper ? 0.72 : 0.7) * (1 - tries / 900)));
+        spots.push({ x, z, upper });
+        o.position.set(x, -THICK + rest + (upper ? 0.42 : 0) + rnd() * 0.04, z);
+        o.rotation.set(0, rnd() * 2 * Math.PI, 0);
+        o.rotateX(tilt + (upper ? (rnd() - 0.5) * 0.9 : 0)); o.rotateY(rnd() * 6);
+        o.updateMatrix(); rims.setMatrixAt(i, o.matrix); hubs.setMatrixAt(i, o.matrix);
+      }
+      const heap = new THREE.Group();
+      heap.add(rims, hubs);
+      rims.castShadow = rims.receiveShadow = true;
+      rims.frustumCulled = hubs.frustumCulled = false;
+      const yaw = Math.atan2(5.6, 8.2);                // left and right as seen from the corner view
+      heap.position.set(side * Math.cos(yaw) * 4.85 + Math.sin(yaw) * 0.5, 0, -side * Math.sin(yaw) * 4.85 + Math.cos(yaw) * 0.5);
+      heap.rotation.y = yaw;
+      scene.add(heap);
+      return { heap, left: n => { rims.count = hubs.count = n; } };
+    });
+
+    // Picking follows what is visible: the cup on an empty spot, else the stack on it.
+    const hitGeo = new THREE.CylinderGeometry(0.47, 0.47, 1, 16).translate(0, 0.5, 0), hits = [];
+    for (let c = 0; c < 16; c++) {
+      const p = at(c), hit = mesh(hitGeo, undefined, p.x, 0, p.z);
+      hit.userData.col = c; hits.push(hit);        // not added: only used for picking
+    }
+
+    const ghost = counter(); ghost.visible = false; scene.add(ghost);
+    const flat = (r, tube, color) => {
+      const m = mesh(new THREE.TorusGeometry(r, tube, 10, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: rgb(color) }));
+      m.visible = false; scene.add(m); return m;
+    };
+    const ring = flat(0.465, 0.018, 0xffffff), hintRing = flat(0.46, 0.04, 0x5dffc4);
+    const rod = mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 }));
     rod.renderOrder = 2; rod.visible = false; scene.add(rod);
 
-    const balls = [];       // one per move: { mesh, col, y, v }
+    const balls = [];       // one per move: { mesh, cell, y, v }
     let dirty = true, last = 0, flight = null, first = true;
 
     function sync() {
@@ -178,10 +272,9 @@
       const cellsOf = moves.map(c => c + 16 * h[c]++);
       let keep = 0;
       while (keep < balls.length && keep < moves.length && balls[keep].cell === cellsOf[keep]) keep++;
-      balls.splice(keep).forEach(b => { scene.remove(b.mesh); b.mesh.material.dispose(); });
+      balls.splice(keep).forEach(b => scene.remove(b.mesh));
       for (let i = keep; i < moves.length; i++) {
-        const mesh = new THREE.Mesh(ballGeo, ballMat(i & 1)), p = at(cellsOf[i]);
-        mesh.castShadow = mesh.receiveShadow = true;
+        const mesh = counter(), p = at(cellsOf[i]);
         mesh.position.copy(p);
         const falling = !calm && !first;
         if (falling) mesh.position.y = 5;
@@ -191,9 +284,7 @@
 
       const line = winLine();
       balls.forEach((b, i) => {
-        const m = b.mesh.material, fade = !!line && !line.includes(b.cell);
-        m.transparent = fade; m.opacity = fade ? 0.22 : 1; m.depthWrite = !fade; m.needsUpdate = true;
-        b.mesh.castShadow = !fade;
+        paint(b.mesh, i & 1, line && !line.includes(b.cell) ? 'faded' : 'solid');
       });
       rod.visible = !!line;
       if (line) {
@@ -206,15 +297,18 @@
       ghost.visible = hoverCol >= 0;
       if (hoverCol >= 0) {
         ghost.position.copy(at(hoverCol + 16 * h[hoverCol]));
-        ghost.material.color.copy(rgb(COLORS[turn()]));
+        paint(ghost, turn(), 'ghost');
       }
-      pegs.forEach((p, c) => { p.material = p.children[0].material = c === hintCol ? hintMat : pegMat; });
+      hintRing.visible = hintCol >= 0 && h[hintCol] < 4;
+      if (hintRing.visible) hintRing.position.copy(at(hintCol + 16 * h[hintCol])).setY(h[hintCol] ? SEAT + h[hintCol] * RISE : 0.05);
+      hits.forEach((hit, c) => { hit.scale.y = h[c] ? SEAT + (h[c] - 1) * RISE + 0.25 : 0.05; hit.updateMatrixWorld(); });
+      heaps[0].left(32 - ((moves.length + 1) >> 1)); heaps[1].left(32 - (moves.length >> 1));
       dirty = true;
     }
 
-    const home = { corner: [5.6, 5.4, 8.2], front: [0, 1.9, 11.2], top: [0, 12.6, 0.01] };
+    const home = { corner: [5.6, 7, 8.2], front: [0, 2.6, 11.8], top: [0, 12.8, 0.01] };
     function fit(v) {           // step back when the stage is narrow
-      return new THREE.Vector3(...v).sub(controls.target).multiplyScalar(Math.max(1, 1.12 / camera.aspect)).add(controls.target);
+      return new THREE.Vector3(...v).sub(controls.target).multiplyScalar(Math.max(1, 0.95 / camera.aspect)).add(controls.target);
     }
     function look(name) {
       const to = fit(home[name]);
@@ -233,14 +327,18 @@
     controls.addEventListener('change', () => { dirty = true; });
 
     // Picking: a click is a press that did not turn into a drag.
-    const ray = new THREE.Raycaster();
+    const ray = new THREE.Raycaster(), boardTop = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     function pick(e) {
       const b = canvas.getBoundingClientRect();
       ray.setFromCamera({ x: (e.clientX - b.left) / b.width * 2 - 1, y: 1 - (e.clientY - b.top) / b.height * 2 }, camera);
       const open = [];
       for (const hit of hits) ray.intersectObject(hit, false, open);
       open.sort((p, q) => p.distance - q.distance);
-      return open.length ? open[0].object.userData.col : -1;
+      if (open.length) return open[0].object.userData.col;
+      const p = ray.ray.intersectPlane(boardTop, new THREE.Vector3());     // between spots: take the nearest
+      if (!p || camera.position.y < 0 || Math.max(Math.abs(p.x), Math.abs(p.z)) > 2.1) return -1;
+      const near = v => Math.min(3, Math.max(0, Math.round(v + 1.5)));
+      return near(p.x) + 4 * near(p.z);
     }
     let press = null;
     const pointers = new Set();
@@ -288,6 +386,7 @@
       if (!dirty) return;
       dirty = false;
       if (balls.length) ring.position.copy(balls[balls.length - 1].mesh.position);
+      for (const { heap } of heaps) heap.visible = camera.position.y > -THICK;     // the table hides them from below
       renderer.render(scene, camera);
     }
     requestAnimationFrame(frame);
@@ -308,7 +407,7 @@
     else text = state.mode === 2 ? `${NAMES[p]} to play` : `Your turn, ${NAMES[p].toLowerCase()}`;
     $('msg').textContent = text;
     $('ball').className = color < 0 ? 'none' : `p${color}`;
-    $('note').textContent = note || 'Drag to rotate, scroll or pinch to zoom, click a peg to drop a ball.';
+    $('note').textContent = note || 'Drag to rotate, scroll or pinch to zoom, click a spot to place a counter.';
     $('undo').disabled = !state.moves.some((_, i) => !isComputer(i & 1));
     $('hint').disabled = over() || !!thinking || isComputer(p);
     $('mode').value = state.mode; $('level').value = state.level; $('level').disabled = state.mode === 2;
