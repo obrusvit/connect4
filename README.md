@@ -3,6 +3,8 @@
 Connect Four on a 4×4×4 board with gravity (also sold as Score Four or Sogo).
 Open `index.html` in a browser. There is nothing to install or build.
 
+![Yellow wins with a diagonal of four on level 2](docs/connect4.jpg)
+
 - `engine.js`: rules and the computer player (alpha-beta search), no dependencies
 - `game.js`: 3D view, input and turns
 - `vendor/`: Three.js r128 and its orbit controls (MIT)
